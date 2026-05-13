@@ -16,6 +16,7 @@ class TimeArcRing extends StatelessWidget {
     super.key,
     required this.date,
     required this.occupiedSections,
+    required this.occupiedSegments,
     required this.busySegments,
     required this.overlapSegments,
     required this.busyContinuesBeforeWindow,
@@ -45,6 +46,7 @@ class TimeArcRing extends StatelessWidget {
 
   final DateTime date;
   final List<OccupiedSection> occupiedSections;
+  final List<ColoredMinuteInterval> occupiedSegments;
   final List<MinuteInterval> busySegments;
   final List<MinuteInterval> overlapSegments;
   final bool busyContinuesBeforeWindow;
@@ -82,74 +84,119 @@ class TimeArcRing extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final Size size = constraints.biggest;
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                ignoring: true,
-                child: CustomPaint(
-                  painter: TimeArcPainter(
-                    busySegments: busySegments,
-                    overlapSegments: overlapSegments,
-                    busyContinuesBeforeWindow: busyContinuesBeforeWindow,
-                    busyContinuesAfterWindow: busyContinuesAfterWindow,
-                    selectionStart: selectionStart,
-                    selectionEnd: selectionEnd,
-                    startAngle: startAngle,
-                    sweepAngle: sweepAngle,
-                    totalMinutes: totalMinutes,
-                    dayStartHour: dayStartHour,
-                    dayEndHour: dayEndHour,
+        final double diameter = constraints.maxWidth;
+        final Size ringSize = Size(diameter, diameter);
+        final double ringViewportHeight = (diameter / 2) + kRtpRingStroke;
+
+        final Widget ringLayers = SizedBox(
+          width: diameter,
+          height: diameter,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: true,
+                  child: CustomPaint(
+                    painter: TimeArcPainter(
+                      occupiedSegments: occupiedSegments,
+                      busySegments: busySegments,
+                      overlapSegments: overlapSegments,
+                      busyContinuesBeforeWindow: busyContinuesBeforeWindow,
+                      busyContinuesAfterWindow: busyContinuesAfterWindow,
+                      selectionStart: selectionStart,
+                      selectionEnd: selectionEnd,
+                      startAngle: startAngle,
+                      sweepAngle: sweepAngle,
+                      totalMinutes: totalMinutes,
+                      dayStartHour: dayStartHour,
+                      dayEndHour: dayEndHour,
+                    ),
                   ),
                 ),
               ),
-            ),
-            ..._occupiedIcons(size),
-            Positioned.fill(
-              child: RingTapLayer(
-                onTapMinute: onTapMinute,
-                onDragCreateStart: onDragCreateStart,
-                onDragCreateUpdate: onDragCreateUpdate,
-                onDragCreateEnd: onDragCreateEnd,
-                startAngle: startAngle,
-                sweepAngle: sweepAngle,
-                dayStartHour: dayStartHour,
-                totalMinutes: totalMinutes,
-              ),
-            ),
-            if (selectionEnabled &&
-                selectionStart != null &&
-                selectionEnd != null &&
-                selectionMinStart != null &&
-                selectionMaxEnd != null)
+              ..._occupiedIcons(ringSize),
               Positioned.fill(
-                child: EditableTimeArc(
-                  start: selectionStart!,
-                  end: selectionEnd!,
-                  minStart: selectionMinStart!,
-                  maxEnd: selectionMaxEnd!,
-                  totalMinutes: totalMinutes,
-                  minDurationMinutes: kRtpMinSelectableMinutes,
-                  dayStartHour: dayStartHour,
+                child: RingTapLayer(
+                  onTapMinute: onTapMinute,
+                  onDragCreateStart: onDragCreateStart,
+                  onDragCreateUpdate: onDragCreateUpdate,
+                  onDragCreateEnd: onDragCreateEnd,
                   startAngle: startAngle,
                   sweepAngle: sweepAngle,
-                  onChanged: onSelectionChanged,
-                  onChangeEnd: onSelectionChangeEnd,
+                  dayStartHour: dayStartHour,
+                  totalMinutes: totalMinutes,
                 ),
               ),
-            ..._hourLabels(context, size),
-            IgnorePointer(
-              ignoring: true,
-              child: CenterCard(
-                title: centerTitle,
-                time: centerTime,
-                duration: centerDuration,
-                emptyTimeText: emptyTimeText,
+              if (selectionEnabled &&
+                  selectionStart != null &&
+                  selectionEnd != null &&
+                  selectionMinStart != null &&
+                  selectionMaxEnd != null)
+                Positioned.fill(
+                  child: EditableTimeArc(
+                    start: selectionStart!,
+                    end: selectionEnd!,
+                    minStart: selectionMinStart!,
+                    maxEnd: selectionMaxEnd!,
+                    totalMinutes: totalMinutes,
+                    minDurationMinutes: kRtpMinSelectableMinutes,
+                    dayStartHour: dayStartHour,
+                    startAngle: startAngle,
+                    sweepAngle: sweepAngle,
+                    onChanged: onSelectionChanged,
+                    onChangeEnd: onSelectionChangeEnd,
+                  ),
+                ),
+              ..._hourLabels(context, ringSize),
+            ],
+          ),
+        );
+
+        return SizedBox(
+          width: diameter,
+          height: constraints.maxHeight,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: ringViewportHeight,
+                child: ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minWidth: diameter,
+                    maxWidth: diameter,
+                    minHeight: diameter,
+                    maxHeight: diameter,
+                    child: ringLayers,
+                  ),
+                ),
               ),
-            ),
-          ],
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: ringViewportHeight,
+                child: IgnorePointer(
+                  ignoring: true,
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 100),
+                      child: CenterCard(
+                        title: centerTitle,
+                        time: centerTime,
+                        duration: centerDuration,
+                        emptyTimeText: emptyTimeText,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

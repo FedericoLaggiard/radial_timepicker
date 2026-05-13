@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../radial_time_picker_config.dart';
 import '../theme/radial_time_picker_theme.dart';
@@ -46,6 +47,7 @@ class _EditableTimeArcState extends State<EditableTimeArc> {
   int? _lastStart;
   int? _lastEnd;
   int? _lastDragMinute;
+  int? _lastFeedbackMinute;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +56,8 @@ class _EditableTimeArcState extends State<EditableTimeArc> {
         final Size size = constraints.biggest;
         final Offset c = size.center(Offset.zero);
         final double outerR = (size.shortestSide / 2) - kRtpOuterPadding;
-        final double r = outerR - (kRtpSelectedStroke / 2);
+        final double selectionStroke = kRtpRingStroke / 3;
+        final double r = outerR - kRtpRingStroke + (selectionStroke / 2);
 
         final int startMinuteOfDay = (widget.dayStartHour * 60 + widget.start)
             .clamp(0, 1439)
@@ -123,6 +126,9 @@ class _EditableTimeArcState extends State<EditableTimeArc> {
                   _lastDragMinute = _dragging == _HandleDrag.start
                       ? widget.start
                       : widget.end;
+                  _lastFeedbackMinute = _dragging == _HandleDrag.start
+                      ? widget.start
+                      : widget.end;
                 },
                 onPanUpdate: (d) {
                   if (_dragging == null) return;
@@ -158,6 +164,14 @@ class _EditableTimeArcState extends State<EditableTimeArc> {
                       widget.maxEnd,
                     );
                   }
+                  final int tickMinute = _dragging == _HandleDrag.start
+                      ? start
+                      : end;
+                  if (_lastFeedbackMinute != tickMinute) {
+                    _lastFeedbackMinute = tickMinute;
+                    HapticFeedback.lightImpact();
+                    SystemSound.play(SystemSoundType.click);
+                  }
                   _lastStart = start;
                   _lastEnd = end;
                   widget.onChanged(start: start, end: end);
@@ -166,6 +180,7 @@ class _EditableTimeArcState extends State<EditableTimeArc> {
                   final _HandleDrag? drag = _dragging;
                   _dragging = null;
                   _lastDragMinute = null;
+                  _lastFeedbackMinute = null;
                   if (drag == null) return;
                   final int start = _lastStart ?? widget.start;
                   final int end = _lastEnd ?? widget.end;
@@ -174,6 +189,7 @@ class _EditableTimeArcState extends State<EditableTimeArc> {
                 onPanCancel: () {
                   _dragging = null;
                   _lastDragMinute = null;
+                  _lastFeedbackMinute = null;
                 },
                 child: const SizedBox.expand(),
               ),

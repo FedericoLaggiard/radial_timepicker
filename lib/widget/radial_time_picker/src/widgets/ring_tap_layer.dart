@@ -43,7 +43,7 @@ class _RingTapLayerState extends State<RingTapLayer> {
     final double dist = sqrt(dx * dx + dy * dy);
 
     final double outerR = (size.shortestSide / 2) - kRtpOuterPadding;
-    final double innerR = outerR - kRtpSelectedStroke - 18;
+    final double innerR = outerR - kRtpRingStroke - 18;
     if (dist < innerR || dist > outerR) return null;
 
     double angle = atan2(dy, dx);

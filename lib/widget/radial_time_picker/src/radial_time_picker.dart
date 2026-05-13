@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'models/occupied_section.dart';
 import 'models/selected_range.dart';
@@ -73,6 +74,7 @@ class _RadialTimePickerState extends State<RadialTimePicker>
   int? _selectionMaxEnd;
   MinuteInterval? _dragCreateGap;
   int? _dragCreateAnchor;
+  int? _dragCreateLastTickMinute;
 
   @override
   void initState() {
@@ -160,7 +162,7 @@ class _RadialTimePickerState extends State<RadialTimePicker>
         ColoredMinuteInterval(
           start: start,
           end: end,
-          color: kRtpOccupiedPalette[i % kRtpOccupiedPalette.length],
+          color: s.color ?? kRtpOccupiedPalette[i % kRtpOccupiedPalette.length],
         ),
       );
     }
@@ -364,6 +366,7 @@ class _RadialTimePickerState extends State<RadialTimePicker>
     setState(() {
       _dragCreateGap = gap;
       _dragCreateAnchor = anchor;
+      _dragCreateLastTickMinute = anchor;
       _selectionMinStart = gap.start;
       _selectionMaxEnd = gap.end;
       _selectionStart = start;
@@ -403,6 +406,12 @@ class _RadialTimePickerState extends State<RadialTimePicker>
       _selectionStart = start;
       _selectionEnd = end;
     });
+    final int tickMinute = cur;
+    if (_dragCreateLastTickMinute != tickMinute) {
+      _dragCreateLastTickMinute = tickMinute;
+      HapticFeedback.lightImpact();
+      SystemSound.play(SystemSoundType.click);
+    }
     _emitSelection(widget.onChanged);
   }
 
@@ -411,6 +420,7 @@ class _RadialTimePickerState extends State<RadialTimePicker>
     setState(() {
       _dragCreateGap = null;
       _dragCreateAnchor = null;
+      _dragCreateLastTickMinute = null;
     });
     _emitSelection(widget.onChangeEnd);
   }
@@ -566,6 +576,8 @@ class _RadialTimePickerState extends State<RadialTimePicker>
   @override
   Widget build(BuildContext context) {
     final List<MinuteInterval> raw = _rawOccupiedIntervalsForSelectedDay();
+    final List<ColoredMinuteInterval> occupiedSegments =
+        _occupiedSegmentsForSelectedDay();
     final List<MinuteInterval> busySegments = mergeIntervals([
       for (final i in raw) i,
     ]);
@@ -680,21 +692,34 @@ class _RadialTimePickerState extends State<RadialTimePicker>
           ),
         ),
         Expanded(
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final double size = min(
+                final double maxDiameterByHeight =
+                    ((constraints.maxHeight - kRtpRingStroke) * 2).clamp(
+                      0.0,
+                      kRtpMaxRingSize,
+                    );
+                final double ringDiameter = min(
                   constraints.maxWidth,
-                  constraints.maxHeight,
+                  maxDiameterByHeight,
                 );
-                final double ringSize = size.clamp(0.0, kRtpMaxRingSize);
+
+                final double ringViewportHeight =
+                    (ringDiameter / 2) + kRtpRingStroke;
+                final double height = min(
+                  constraints.maxHeight,
+                  ringViewportHeight,
+                );
 
                 return SizedBox(
-                  width: ringSize,
-                  height: ringSize,
+                  width: ringDiameter,
+                  height: height,
                   child: TimeArcRing(
                     date: _selectedDate,
                     occupiedSections: widget.occupiedSections,
+                    occupiedSegments: occupiedSegments,
                     busySegments: busySegments,
                     overlapSegments: overlapSegments,
                     busyContinuesBeforeWindow: busyContinuesBeforeWindow,

@@ -8,6 +8,7 @@ import '../utils/intervals.dart';
 
 class TimeArcPainter extends CustomPainter {
   TimeArcPainter({
+    required this.occupiedSegments,
     required this.busySegments,
     required this.overlapSegments,
     required this.busyContinuesBeforeWindow,
@@ -21,6 +22,7 @@ class TimeArcPainter extends CustomPainter {
     required this.dayEndHour,
   });
 
+  final List<ColoredMinuteInterval> occupiedSegments;
   final List<MinuteInterval> busySegments;
   final List<MinuteInterval> overlapSegments;
   final bool busyContinuesBeforeWindow;
@@ -52,7 +54,7 @@ class TimeArcPainter extends CustomPainter {
     canvas.drawArc(arcRect, startAngle, sweepAngle, false, base);
 
     _drawTicks(canvas, size, c, r, outerR);
-    _drawBusy(canvas, c, r, arcRect);
+    _drawOccupiedSegments(canvas, arcRect);
     _drawOverlapHatch(canvas, arcRect);
     _drawSelection(canvas, arcRect);
   }
@@ -89,7 +91,30 @@ class TimeArcPainter extends CustomPainter {
     }
   }
 
-  void _drawBusy(Canvas canvas, Offset center, double r, Rect arcRect) {
+  void _drawOccupiedSegments(Canvas canvas, Rect arcRect) {
+    if (occupiedSegments.isNotEmpty) {
+      final Paint p = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = kRtpRingStroke
+        ..strokeCap = StrokeCap.butt;
+
+      for (final it in occupiedSegments) {
+        final int s = (dayStartHour * 60 + it.start).clamp(0, 1440);
+        final int e = (dayStartHour * 60 + it.end).clamp(0, 1440);
+        final double a0 = rtpAngleForMinuteOfDay(
+          minuteOfDay: s,
+          startAngle: startAngle,
+        );
+        final double a1 = rtpAngleForMinuteOfDay(
+          minuteOfDay: e,
+          startAngle: startAngle,
+        );
+        p.color = it.color;
+        canvas.drawArc(arcRect, a0, a1 - a0, false, p);
+      }
+      return;
+    }
+
     final Paint p = Paint()
       ..color = kRtpBusyArc
       ..style = PaintingStyle.stroke
@@ -167,10 +192,16 @@ class TimeArcPainter extends CustomPainter {
 
   void _drawSelection(Canvas canvas, Rect arcRect) {
     if (selectionStart == null || selectionEnd == null) return;
+    final double selectionStroke = kRtpRingStroke / 3;
+    final Rect selectionRect = Rect.fromCircle(
+      center: arcRect.center,
+      radius:
+          (arcRect.width / 2) - (kRtpRingStroke / 2) + (selectionStroke / 2),
+    );
     final Paint p = Paint()
       ..color = kRtpSelectedArc
       ..style = PaintingStyle.stroke
-      ..strokeWidth = kRtpSelectedStroke
+      ..strokeWidth = selectionStroke
       ..strokeCap = StrokeCap.round;
 
     final int s = (dayStartHour * 60 + selectionStart!).clamp(0, 1440);
@@ -183,13 +214,14 @@ class TimeArcPainter extends CustomPainter {
       minuteOfDay: e,
       startAngle: startAngle,
     );
-    canvas.drawArc(arcRect, a0, a1 - a0, false, p);
+    canvas.drawArc(selectionRect, a0, a1 - a0, false, p);
   }
 
   @override
   bool shouldRepaint(covariant TimeArcPainter oldDelegate) {
     return oldDelegate.selectionStart != selectionStart ||
         oldDelegate.selectionEnd != selectionEnd ||
+        oldDelegate.occupiedSegments != occupiedSegments ||
         oldDelegate.busySegments != busySegments ||
         oldDelegate.overlapSegments != overlapSegments ||
         oldDelegate.busyContinuesBeforeWindow != busyContinuesBeforeWindow ||
